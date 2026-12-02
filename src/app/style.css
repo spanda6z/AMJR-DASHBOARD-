@@ -25,3 +25,13 @@ button { display: inline-block; margin-top: 28px; border: 0; border-radius: 5px;
 .updated { font-size: 12px; margin-top: 18px; color: #8d9990; }
 footer { display: flex; justify-content: space-between; gap: 20px; padding: 24px 7vw; border-top: 1px solid #ffffff18; color: #8d9990; font-size: 11px; }
 @media (max-width: 600px) { .hero { padding-top: 64px; } .panel { padding: 22px; } .stats { gap: 28px; } footer { flex-direction: column; } }
+
+.history-panel { max-width: 100%; }
+.history-heading { display: flex; justify-content: space-between; align-items: center; gap: 18px; }
+.history-heading h2 { margin: 8px 0 0; font-size: 22px; }
+.session-chart { display: block; width: 100%; height: auto; margin-top: 22px; color: #b99455; overflow: visible; }
+.approval-panel { max-width: 100%; }
+.manual-tag { border: 1px solid #b99455; color: #d0b27c; border-radius: 20px; padding: 7px 11px; font-size: 10px; letter-spacing: .08em; white-space: nowrap; }
+.approval-panel textarea { width: 100%; min-height: 190px; resize: vertical; margin-top: 14px; padding: 15px; border: 1px solid #ffffff30; border-radius: 8px; background: #101512; color: #f2f1e9; font: inherit; line-height: 1.55; }
+.approval-panel button:disabled { opacity: .45; cursor: not-allowed; }
+.approval-status { color: #83c69a; line-height: 1.5; font-size: 13px; }
