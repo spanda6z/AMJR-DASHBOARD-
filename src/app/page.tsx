@@ -35,6 +35,8 @@ export default function Home() {
   const [data, setData] = useState<Data | null>(null);
   const [loading, setLoading] = useState(true);
   const [history, setHistory] = useState<PricePoint[]>([]);
+  const [postDraft, setPostDraft] = useState('');
+  const [approvalStatus, setApprovalStatus] = useState('');
 
   async function refresh() {
     try {
@@ -67,6 +69,22 @@ export default function Home() {
   const latestPrice = history[history.length - 1]?.price;
   const sessionChange = firstPrice && latestPrice != null ? ((latestPrice - firstPrice) / firstPrice) * 100 : undefined;
   const sessionStart = history[0]?.time;
+
+  useEffect(() => {
+    if (!market) return;
+    const change = market.priceChange24h == null ? 'n/a' : `${market.priceChange24h >= 0 ? '+' : ''}${market.priceChange24h.toFixed(2)}%`;
+    setPostDraft(`$AMJR market update
+Price: ${Number(market.priceUsd).toLocaleString('en-US', { maximumSignificantDigits: 8 })} USD
+24h change: ${change}
+24h volume: ${money(market.volume24h)}
+Liquidity: ${money(market.liquidityUsd)}
+
+Live chart: https://amjr-dashboard.vercel.app
+Market pair: ${market.url}
+
+Market data is informational, not investment advice.`);
+    setApprovalStatus('');
+  }, [market]);
 
   return (
     <main>
@@ -125,6 +143,23 @@ export default function Home() {
             {sessionStart ? `Tracking from ${new Date(sessionStart).toLocaleTimeString()}. Updates every 60 seconds while this page is open.` : 'This chart starts collecting when the page is opened.'}
           </p>
           <p className="notice">Session history only — it is not a full historical 24-hour chart and resets when this page session ends.</p>
+        </div>
+        <div className="panel approval-panel">
+          <div className="history-heading">
+            <div><small>MANUAL X WORKFLOW</small><h2>Review before sharing</h2></div>
+            <span className="manual-tag">MANUAL APPROVAL</span>
+          </div>
+          <p className="updated">Edit and review this market-data draft. Approving only copies it; nothing is published automatically.</p>
+          <textarea aria-label="Editable AMJR X post draft" value={postDraft} onChange={(event) => { setPostDraft(event.target.value); setApprovalStatus(''); }} placeholder="Draft appears when verified market data is available." disabled={!market} />
+          <button type="button" disabled={!market || !postDraft.trim()} onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(postDraft);
+              setApprovalStatus('Approved and copied. Paste it into X manually after your final review.');
+            } catch {
+              setApprovalStatus('Clipboard access was blocked. Select and copy the draft manually.');
+            }
+          }}>Approve &amp; copy draft</button>
+          {approvalStatus && <p className="approval-status" role="status">{approvalStatus}</p>}
         </div>
         <p className="updated">{data?.asOf ? `Last checked: ${new Date(data.asOf).toLocaleString()}` : 'Market data refreshes every 60 seconds.'}</p>
       </section>
