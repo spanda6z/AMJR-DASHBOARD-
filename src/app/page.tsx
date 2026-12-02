@@ -10,21 +10,44 @@ type Market = {
   baseToken: { name: string; symbol: string };
 };
 type Data = { ok: boolean; market?: Market; error?: string; asOf?: string };
+type PricePoint = { time: number; price: number };
 
 function money(value?: number) {
   if (value == null || !Number.isFinite(value)) return '—';
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 }).format(value);
 }
 
+function sessionChartPath(points: PricePoint[], width: number, height: number) {
+  if (!points.length) return '';
+  const values = points.map((point) => point.price);
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const range = max - min || Math.max(max * 0.0001, 0.00000001);
+  const pad = 12;
+  return points.map((point, index) => {
+    const x = points.length === 1 ? width / 2 : pad + (index / (points.length - 1)) * (width - pad * 2);
+    const y = height - pad - ((point.price - min) / range) * (height - pad * 2);
+    return `${index === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`;
+  }).join(' ');
+}
+
 export default function Home() {
   const [data, setData] = useState<Data | null>(null);
   const [loading, setLoading] = useState(true);
+  const [history, setHistory] = useState<PricePoint[]>([]);
 
   async function refresh() {
     try {
       const response = await fetch('/api/price', { cache: 'no-store' });
       const result = await response.json() as Data;
       setData(result);
+      if (response.ok && result.ok && result.market) {
+        const price = Number(result.market.priceUsd);
+        if (Number.isFinite(price) && price > 0) {
+          const now = Date.now();
+          setHistory((previous) => [...previous, { time: now, price }].filter((point) => point.time >= now - 24 * 60 * 60 * 1000).slice(-1440));
+        }
+      }
     } catch {
       setData({ ok: false, error: 'Unable to reach the market data service.' });
     } finally {
@@ -39,6 +62,11 @@ export default function Home() {
   }, []);
 
   const market = data?.ok ? data.market : undefined;
+  const chartPath = sessionChartPath(history, 720, 180);
+  const firstPrice = history[0]?.price;
+  const latestPrice = history[history.length - 1]?.price;
+  const sessionChange = firstPrice && latestPrice != null ? ((latestPrice - firstPrice) / firstPrice) * 100 : undefined;
+  const sessionStart = history[0]?.time;
 
   return (
     <main>
@@ -73,6 +101,30 @@ export default function Home() {
               <button type="button" onClick={() => { setLoading(true); void refresh(); }}>Try again</button>
             </>
           )}
+        </div>
+        <div className="panel history-panel">
+          <div className="history-heading">
+            <div>
+              <small>PRICE MOVEMENT</small>
+              <h2>Live session chart</h2>
+            </div>
+            {sessionChange != null && (
+              <strong className={sessionChange >= 0 ? 'up' : 'down'}>
+                {sessionChange >= 0 ? '+' : ''}{sessionChange.toFixed(2)}%
+              </strong>
+            )}
+          </div>
+          {history.length > 1 ? (
+            <svg className="session-chart" viewBox="0 0 720 180" role="img" aria-label="AMJR price observations recorded during this dashboard session">
+              <path d={chartPath} fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          ) : (
+            <p className="notice">{history.length === 1 ? 'First verified price captured. More points will appear as the dashboard refreshes.' : 'Waiting for verified price observations…'}</p>
+          )}
+          <p className="updated">
+            {sessionStart ? `Tracking from ${new Date(sessionStart).toLocaleTimeString()}. Updates every 60 seconds while this page is open.` : 'This chart starts collecting when the page is opened.'}
+          </p>
+          <p className="notice">Session history only — it is not a full historical 24-hour chart and resets when this page session ends.</p>
         </div>
         <p className="updated">{data?.asOf ? `Last checked: ${new Date(data.asOf).toLocaleString()}` : 'Market data refreshes every 60 seconds.'}</p>
       </section>
